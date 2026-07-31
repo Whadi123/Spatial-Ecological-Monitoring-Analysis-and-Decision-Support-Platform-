@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c6b59" />
+  <title>Spatial Ecological Monitoring</title>
+  <link rel="preconnect" href="https://unpkg.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynhMZqHhE9uA9z5MZbK3wG4wY2Q0=" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">SE</div>
+      <div>
+        <strong>Spatial Ecological Monitoring</strong>
+        <small>Analysis & Decision Support Platform</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="demoBtn" class="btn ghost">Data demo</button>
+      <button id="layoutBtn" class="btn primary">Buat Layout</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside id="inputPanel" class="panel input-panel active-mobile">
+      <section class="project-card">
+        <span class="eyebrow">PROYEK AKTIF</span>
+        <h1>Pemantauan Revegetasi</h1>
+        <p>Unggah batas wilayah. Sistem membentuk raster kontinu, statistik, korelasi, regresi, indikator ekologi, dan rekomendasi secara otomatis.</p>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title"><span>1. Wilayah analisis</span><em>Input</em></div>
+        <label class="upload-box" for="fileInput">
+          <span class="upload-icon">⇧</span>
+          <strong>Unggah SHP ZIP / GeoJSON</strong>
+          <small>Batas area atau blok revegetasi</small>
+        </label>
+        <input id="fileInput" type="file" accept=".zip,.geojson,.json" hidden />
+        <div class="muted-row"><span id="fileName">Data demo</span><span id="areaText">251.477,79 ha</span></div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title"><span>2. Sumber dan periode</span><em>Analisis</em></div>
+        <div class="field-grid">
+          <label>Sumber
+            <select id="sourceSelect">
+              <option>Sentinel-2</option>
+              <option>Landsat 8/9</option>
+              <option>Demo sintetis</option>
+            </select>
+          </label>
+          <label>Awan maksimum
+            <select id="cloudSelect"><option>10%</option><option>20%</option><option>30%</option></select>
+          </label>
+          <label>Tanggal awal<input id="startDate" type="date" value="2026-01-01" /></label>
+          <label>Tanggal akhir<input id="endDate" type="date" value="2026-07-31" /></label>
+        </div>
+        <button id="runBtn" class="btn primary full">Jalankan Analisis Otomatis</button>
+        <p class="notice">Versi GitHub Pages ini menjalankan demo dan statistik di browser. Analisis citra aktual memerlukan koneksi Google Earth Engine, Sentinel Hub, atau backend raster.</p>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title"><span>3. Visualisasi</span><em>Layer</em></div>
+        <div class="field-grid">
+          <label>Indeks
+            <select id="indexSelect"><option>NDVI</option><option>EVI</option><option>SAVI</option><option>NDMI</option><option>NBR</option><option>LST</option></select>
+          </label>
+          <label>Palet
+            <select id="paletteSelect"><option value="ndvi">Merah–Kuning–Hijau</option><option value="viridis">Biru–Hijau–Kuning</option><option value="thermal">Biru–Merah</option></select>
+          </label>
+          <label>Mode
+            <select id="modeSelect"><option value="classified">Klasifikasi</option><option value="continuous">Kontinu</option></select>
+          </label>
+          <label>Grid analisis
+            <select id="gridSelect"><option value="10">10 m</option><option value="30">30 m</option><option value="60">60 m</option></select>
+          </label>
+        </div>
+        <label class="range-label">Transparansi <span id="opacityValue">78%</span></label>
+        <input id="opacityRange" type="range" min="20" max="100" value="78" />
+        <label class="checkbox-row"><input id="reversePalette" type="checkbox" /> Balik urutan palet</label>
+      </section>
+
+      <section class="form-section layer-section">
+        <div class="section-title"><span>4. Daftar layer</span><em>Kontrol</em></div>
+        <div id="layerList" class="layer-list"></div>
+      </section>
+    </aside>
+
+    <section id="mapPanel" class="map-panel">
+      <div id="map"></div>
+      <div id="mapLegend" class="map-legend"></div>
+      <div class="map-toolbar" aria-label="Kontrol peta">
+        <label class="basemap-control" for="basemapSelect">
+          <span>Basemap</span>
+          <select id="basemapSelect" aria-label="Pilih basemap">
+            <option value="OpenStreetMap">Peta jalan</option>
+            <option value="Citra Satelit">Citra satelit</option>
+            <option value="Topografi">Topografi</option>
+            <option value="Basemap terang">Terang</option>
+            <option value="Basemap gelap">Gelap</option>
+          </select>
+        </label>
+        <button id="gridToggle" class="map-tool active">Grid</button>
+        <button id="fitBtn" class="map-tool">Fokus</button>
+      </div>
+      <div id="cursorCoord" class="cursor-coord">Lat — | Lon —</div>
+    </section>
+
+    <aside id="analysisPanel" class="panel analysis-panel">
+      <nav class="tabs">
+        <button data-tab="summary" class="tab active">Ringkasan</button>
+        <button data-tab="stats" class="tab">Statistik</button>
+        <button data-tab="regression" class="tab">Korelasi & Regresi</button>
+        <button data-tab="ecology" class="tab">Ekologi</button>
+      </nav>
+
+      <section id="summary" class="tab-content active">
+        <div class="metric-grid">
+          <article><small>Luas wilayah</small><strong id="metricArea">251.477,79 ha</strong></article>
+          <article><small>Rata-rata</small><strong id="metricMean">0,434</strong></article>
+          <article><small>Minimum</small><strong id="metricMin">0,081</strong></article>
+          <article><small>Maksimum</small><strong id="metricMax">0,862</strong></article>
+          <article><small>Median</small><strong id="metricMedian">0,451</strong></article>
+          <article><small>Std. deviasi</small><strong id="metricStd">0,147</strong></article>
+          <article><small>Piksel valid</small><strong id="metricN">927</strong></article>
+          <article><small>Kelas dominan</small><strong id="metricDominant">Tinggi</strong></article>
+        </div>
+        <div class="chart-card compact"><h3>Luas per kelas</h3><canvas id="classChart"></canvas></div>
+        <div class="table-card"><h3>Distribusi kelas</h3><div id="classTable"></div></div>
+      </section>
+
+      <section id="stats" class="tab-content">
+        <div class="chart-card"><h3>Histogram nilai indeks</h3><canvas id="histChart"></canvas></div>
+        <div class="chart-card"><h3>Ringkasan distribusi</h3><canvas id="boxChart"></canvas></div>
+        <div class="stat-notes" id="statNotes"></div>
+      </section>
+
+      <section id="regression" class="tab-content">
+        <div class="reg-controls">
+          <label>Variabel X<select id="xSelect"><option>NDVI</option><option>Elevasi</option><option>Kelerengan</option><option>Curah hujan</option></select></label>
+          <label>Variabel Y<select id="ySelect"><option>LST</option><option>Biomassa</option><option>Kelembapan</option><option>NDMI</option></select></label>
+        </div>
+        <button id="recalcBtn" class="btn soft full">Hitung ulang model</button>
+        <div class="metric-grid regression-metrics">
+          <article><small>Korelasi (r)</small><strong id="corrValue">-0,777</strong></article>
+          <article><small>R²</small><strong id="r2Value">0,604</strong></article>
+          <article><small>Persamaan</small><strong id="equationValue">y=39,24 − 18,60x</strong></article>
+          <article><small>p-value</small><strong id="pValue">&lt;0,001</strong></article>
+        </div>
+        <div class="chart-card regression-chart"><canvas id="scatterChart"></canvas></div>
+        <p id="regressionInterpretation" class="interpretation"></p>
+      </section>
+
+      <section id="ecology" class="tab-content">
+        <div class="ecology-score"><span>Skor kondisi ekologi</span><strong id="ecoScore">76</strong><em id="ecoStatus">Baik</em></div>
+        <div id="ecoIndicators" class="indicator-list"></div>
+        <div class="recommendation"><h3>Rekomendasi</h3><p id="recommendationText"></p></div>
+      </section>
+    </aside>
+  </main>
+
+  <nav class="mobile-nav">
+    <button data-mobile="inputPanel" class="active">Input</button>
+    <button data-mobile="mapPanel">Peta</button>
+    <button data-mobile="analysisPanel">Analisis</button>
+  </nav>
+
+  <div id="layoutModal" class="modal" aria-hidden="true">
+    <div class="modal-toolbar">
+      <button id="closeLayout" class="btn ghost">Tutup</button>
+      <button id="downloadPng" class="btn soft">Simpan PNG</button>
+      <button id="downloadPdf" class="btn primary">Cetak / Simpan PDF</button>
+    </div>
+    <article id="printSheet" class="print-sheet">
+      <h2 id="layoutTitle">Peta Indeks NDVI Area Pemantauan Revegetasi</h2>
+      <div class="layout-map-frame">
+        <div id="layoutMap"></div>
+        <div class="coord-label top" id="coordTop"></div>
+        <div class="coord-label bottom" id="coordBottom"></div>
+        <div class="coord-label left" id="coordLeft"></div>
+        <div class="coord-label right" id="coordRight"></div>
+        <div class="north-arrow"><b>N</b><span>▲</span></div>
+        <div class="layout-inset-wrap">
+          <div class="inset-title">Lokasi Penelitian</div>
+          <div id="insetMap"></div>
+          <div id="insetGridLabels" class="inset-grid-labels"></div>
+        </div>
+        <div id="layoutLegend" class="layout-legend"></div>
+        <div class="scale-box"><span>0</span><i></i><i></i><i></i><i></i><span>12 km</span></div>
+      </div>
+      <footer class="layout-footer">
+        <span id="layoutSource">Sumber: Sentinel-2, 2026-01-01–2026-07-31</span>
+        <span>Proyeksi: WGS 84 (EPSG:4326)</span>
+        <span id="layoutDate">Dibuat otomatis</span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
